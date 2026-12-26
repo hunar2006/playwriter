@@ -181,6 +181,7 @@ export class Editor {
       return urls
     }
     return urls.filter((url) => {
+      pattern.lastIndex = 0
       const matches = pattern.test(url)
       pattern.lastIndex = 0
       return matches
@@ -433,6 +434,7 @@ export class Editor {
 
       const lines = source.split('\n')
       for (let i = 0; i < lines.length; i++) {
+        regex.lastIndex = 0
         if (regex.test(lines[i])) {
           matches.push({
             url,

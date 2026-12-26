@@ -170,3 +170,53 @@ describe('Editor inline sources', () => {
     expect(await editor.list()).toEqual(['inline://2'])
   })
 })
+
+describe('Editor reused regex lastIndex', () => {
+  test.each([
+    ['global', /app/g],
+    ['sticky', /https:\/\/example\.com\/app/y],
+  ])('list matches from the start with a reused %s pattern', async (_name, pattern) => {
+    const { editor } = createEditor({ js: '', css: '' })
+    expect(pattern.test(JS_URL)).toBe(true)
+    expect(pattern.lastIndex).toBeGreaterThan(0)
+
+    const urls = await editor.list({ pattern })
+
+    expect(urls).toEqual([JS_URL, CSS_URL])
+    expect(pattern.lastIndex).toBe(0)
+  })
+
+  test.each([
+    ['global', /needle/g],
+    ['sticky', /needle/y],
+  ])('grep matches from the start with a reused %s regex', async (_name, regex) => {
+    const { editor } = createEditor({ js: 'needle = 1\nneedle = 2', css: '' })
+    expect(regex.test('needle = 1')).toBe(true)
+    expect(regex.lastIndex).toBeGreaterThan(0)
+
+    const matches = await editor.grep({ regex })
+
+    expect(matches).toEqual([
+      { url: JS_URL, lineNumber: 1, lineContent: 'needle = 1' },
+      { url: JS_URL, lineNumber: 2, lineContent: 'needle = 2' },
+    ])
+    expect(regex.lastIndex).toBe(0)
+  })
+
+  test('grep handles a reused global regex and pattern together', async () => {
+    const { editor } = createEditor({ js: 'needle = 1', css: 'needle = 2' })
+    const regex = /needle/g
+    const pattern = /app/g
+    expect(regex.test('needle = 1')).toBe(true)
+    expect(pattern.test(JS_URL)).toBe(true)
+
+    const matches = await editor.grep({ regex, pattern })
+
+    expect(matches).toEqual([
+      { url: JS_URL, lineNumber: 1, lineContent: 'needle = 1' },
+      { url: CSS_URL, lineNumber: 1, lineContent: 'needle = 2' },
+    ])
+    expect(regex.lastIndex).toBe(0)
+    expect(pattern.lastIndex).toBe(0)
+  })
+})
